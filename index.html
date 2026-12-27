@@ -259,9 +259,9 @@ let NICK=LS('z_nick')||'Player-'+ME.slice(0,4);$('nick').value=NICK;
 const TOPIC='zls-laststand-7f3a91c4/v1/',nets=[];
 const better=(a,b)=>!b||a.s>b.s||(a.s==b.s&&a.k>b.k);
 const clean=e=>e&&/^[0-9a-f]{16}$/.test(e.i)&&e.s>=1&&e.s<86400&&e.k>=0&&e.k<=e.s*6+20?{i:e.i,n:String(e.n).slice(0,14),s:Math.floor(e.s),k:Math.floor(e.k)}:null;
-const top=()=>Object.values(DB).sort((a,b)=>b.s-a.s||b.k-a.k);
+const ranked=()=>Object.values(DB).sort((a,b)=>b.s-a.s||b.k-a.k);
 function send(n,e){n.c.publish(TOPIC+e.i,JSON.stringify(e),{retain:true,qos:1});n.seen[e.i]=e}
-function sync(n){if(!n.c.connected)return;const l=top().slice(0,100);if(DB[ME])l.push(DB[ME]);l.forEach(e=>{if(better(e,n.seen[e.i]))send(n,e)})}
+function sync(n){if(!n.c.connected)return;const l=ranked().slice(0,100);if(DB[ME])l.push(DB[ME]);l.forEach(e=>{if(better(e,n.seen[e.i]))send(n,e)})}
 if(window.mqtt)['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'].forEach(url=>{
  const n={c:mqtt.connect(url,{clientId:'z'+ME+Math.floor(R()*1e6),reconnectPeriod:5000}),seen:{}};nets.push(n);
  n.c.on('connect',()=>{n.c.subscribe(TOPIC+'+');setTimeout(()=>sync(n),4000)});
@@ -272,13 +272,13 @@ setInterval(()=>nets.forEach(sync),30000);
 function setNick(){NICK=$('nick').value.trim().slice(0,14)||'Player-'+ME.slice(0,4);$('nick').value=NICK;LS('z_nick',NICK);
  if(DB[ME]&&DB[ME].n!=NICK){DB[ME].n=NICK;LS('z_db',DB);nets.forEach(n=>n.c.connected&&send(n,DB[ME]))}}
 const online=()=>nets.some(n=>n.c.connected);
-function showBoard(){const l=top();$('board').textContent=(online()?'Global top 10':'Offline: saved scores')+'\n'+
+function showBoard(){const l=ranked();$('board').textContent=(online()?'Global top 10':'Offline: saved scores')+'\n'+
  (l.slice(0,10).map((e,i)=>'#'+(i+1)+'  '+e.n+(e.i==ME?' (you)':'')+'  '+fmt(e.s)+'  '+e.k+' kills').join('\n')||'No scores yet')+
  (RUNS.length?'\n\nYour last runs: '+RUNS.slice(0,5).map(r=>fmt(r.s)).join(', '):'')}
 function finish(){const e=clean({i:ME,n:NICK,s:T,k:kills});if(!e)return;
  RUNS.unshift({s:e.s,k:e.k,d:Date.now()});RUNS.length=Math.min(RUNS.length,50);LS('z_runs',RUNS);
  if(better(e,DB[ME])){DB[ME]=e;LS('z_db',DB);nets.forEach(n=>n.c.connected&&send(n,e))}
- showBoard();const others=top().filter(o=>o.i!=ME),rank=1+others.filter(o=>better(o,e)).length;
+ showBoard();const others=ranked().filter(o=>o.i!=ME),rank=1+others.filter(o=>better(o,e)).length;
  $('sub').textContent=NICK+', you ranked #'+rank+' of '+(others.length+1)+(online()?'':' (offline)')+': '+fmt(e.s)+', '+kills+' kills'}
 $('lb').onclick=showBoard;
 // adjustable HUD and controls
